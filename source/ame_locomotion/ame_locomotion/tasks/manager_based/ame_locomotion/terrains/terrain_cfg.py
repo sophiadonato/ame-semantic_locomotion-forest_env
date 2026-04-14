@@ -71,6 +71,29 @@ TERRAIN_SEMANTIC_LABELS = {
     "manmade_obstacle" : 6, # no sub terrain just easier for real world transfer
 }
 
+TERRAIN_FRICTION = {
+    # static (resistance to starting mvmt) and dynamic (resistance when moving)
+    "forest_floor" : (0.8, 0.8),
+    "gravel" : (0.7, 0.7), 
+    "rocks" : (0.9, 0.9), 
+    "mud" : (0.25, 0.15), 
+    "water" : (0.15, 0.1), 
+    "tree" : (0.75, 0.75),
+    "manmade_obstacle" : (0.85,0.85),
+}
+
+SUBTERRAIN_TO_SEM = {
+    0, #forest flat = forest
+    0, #forest slope = forest
+    0, #forest wave = forest
+    1, #gravel = gravel
+    2, #rocks = rocks
+    3, #mud = mud
+    4, #water = water
+    4, #stepping stone over water = water => "be careful water crossing ahead"
+    5, #log = tree
+}
+
 NUM_TERRAIN_LABELS = 7
 
 FOREST_TERRAIN_CFG = TerrainGeneratorCfg(
