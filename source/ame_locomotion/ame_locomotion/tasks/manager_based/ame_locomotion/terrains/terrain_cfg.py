@@ -59,3 +59,100 @@ ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
     },
 )
 """Rough terrains configuration."""
+
+"""Forest terrain configuration """
+TERRAIN_SEMANTIC_LABELS = {
+    "forest_floor": 0,
+    "gravel" : 1, 
+    "rocks" : 2, 
+    "mud" : 3, 
+    "water" : 4, 
+    "tree" : 5,
+    "manmade_obstacle" : 6, # no sub terrain just easier for real world transfer
+}
+
+NUM_TERRAIN_LABELS = 7
+
+FOREST_TERRAIN_CFG = TerrainGeneratorCfg(
+    size=(8.0, 8.0),
+    border_width=50.0,
+    num_rows=10,
+    num_cols=20,
+    horizontal_scale=0.1,
+    vertical_scale=0.005,
+    slope_threshold=0.75,
+    use_cache=False,
+    sub_terrains={
+
+        "forest_floor_flat": terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=0.07,
+            noise_range = (0.01, 0.04), 
+            noise_step  = 0.01, 
+            border_width = 0.25,
+        ),
+
+        "forest_floor_slope" : terrain_gen.HfPyramidSlopedTerrainCfg(
+            proportion=0.07,
+            slope_range = (0.1, 0.4),
+            platform_width = 2.0,
+            border_width = 0.25,
+        ),
+
+        "forest_floor_wave" : terrain_gen.HfWaveTerrainCfg(
+            proportion=0.07,
+            amplitude_range=(0.05, 0.15),
+            num_waves=2,
+            border_width = 0.25,
+        ),
+
+        "gravel": terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=0.15,
+            noise_range = (0.03, 0.08), 
+            noise_step  = 0.01, 
+            border_width = 0.25,
+        ),
+
+        "rocks": terrain_gen.MeshRandomGridTerrainCfg(
+            proportion = 0.15, 
+            grid_width = 0.45,
+            grid_height_range = (0.05, 0.18),
+            platform_width = 2.0,
+        ),
+
+        "mud" : terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=0.15,
+            noise_range = (0.005, 0.02), 
+            noise_step  = 0.005, 
+            border_width = 0.25,
+        ),
+
+        "water" : terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=0.09,
+            noise_range = (0.0, 0.01), 
+            noise_step  = 0.005, 
+            border_width = 0.25,
+        ),
+
+        "stepping_stones" : HfStonesBridgeTerrainCfg(
+            proportion= 0.09,
+            stone_height_max = 0.05,
+            stone_width_range=(0.3, 0.5),
+            stone_length_range = (0.4, 0.7),
+            stone_distance_range=(0.1, 0.3),
+            stone_lateral_distance_range = (0.0, 0.1),
+            platform_width = 2.0,
+            holes_depth = -1.0, 
+            border_width = 0.25,
+        ),
+
+        "logs" : terrain_gen.HfDiscreteObstaclesTerrainCfg(
+            proportion=0.16,
+            obstacle_height_mode="fixed",
+            obstacle_height_range=(0.5, 1.5),
+            obstacle_width_range = (0.2, 0.5),
+            num_obstacles = 6,
+            platform_width=2.0,
+            border_width=0.25,
+        )
+    },
+)
