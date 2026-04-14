@@ -45,7 +45,7 @@ AppLauncher.add_app_launcher_args(parser)
 args_cli, hydra_args = parser.parse_known_args()
 
 if hasattr(args_cli, 'debug_mode') and args_cli.debug_mode:
-    args_cli.num_envs = 16
+    args_cli.num_envs = 8
 
 # always enable cameras to record video
 if args_cli.video:

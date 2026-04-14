@@ -23,8 +23,8 @@ class ActorCriticEncoder(nn.Module):
         init_noise_std=1.0,
         noise_std_type: str = "scalar",
         # Terrain encoder parameters
-        map_scan_dim=(33, 21, 3),  # L=33, W=21, 3D coordinates
-        # map_scan_dim=(17, 11, 3),  # L=17, W=11, 3D coordinates
+        # map_scan_dim=(33, 21, 3),  # L=33, W=21, 3D coordinates
+        map_scan_dim=(17, 11, 3),  # L=17, W=11, 3D coordinates
         mha_dim=64,  # MHA feature dimension
         num_heads=16,  # Number of attention heads
         cnn_downsample=True,
@@ -121,7 +121,7 @@ class ActorCriticEncoder(nn.Module):
         """Build terrain encoder modules shared by actor and critic."""
         if not self.cnn_downsample:
             self.map_cnn = nn.Sequential(
-                nn.Conv2d(3, 16, kernel_size=5, padding=2),
+                nn.Conv2d(self.coord_dim, 16, kernel_size=5, padding=2),
                 nn.ReLU(),
                 nn.BatchNorm2d(16),
                 nn.Conv2d(16, self.cnn_output_dim, kernel_size=5, padding=2),
@@ -130,7 +130,7 @@ class ActorCriticEncoder(nn.Module):
             )
         else:
             self.map_cnn = nn.Sequential(
-                nn.Conv2d(3, 16, kernel_size=5, padding=2, stride=2),
+                nn.Conv2d(self.coord_dim, 16, kernel_size=5, padding=2, stride=2),
                 nn.ReLU(),
                 nn.BatchNorm2d(16),
                 nn.Conv2d(16, self.cnn_output_dim, kernel_size=3, padding=1),
