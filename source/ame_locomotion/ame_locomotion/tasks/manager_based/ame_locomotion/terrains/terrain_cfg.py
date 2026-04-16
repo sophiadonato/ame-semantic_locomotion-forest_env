@@ -76,8 +76,8 @@ TERRAIN_FRICTION = {
     "forest_floor" : (0.8, 0.8),
     "gravel" : (0.7, 0.7), 
     "rocks" : (0.9, 0.9), 
-    "mud" : (0.25, 0.15), 
-    "water" : (0.15, 0.1), 
+    "mud" : (0.45, 0.35), 
+    "water" : (0.35, 0.25), 
     "tree" : (0.75, 0.75),
     "manmade_obstacle" : (0.85,0.85),
 }
