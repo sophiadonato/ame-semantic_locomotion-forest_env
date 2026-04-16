@@ -103,3 +103,25 @@ Our implementation mostly follows the paper design, with three small adjustments
 ## Token to push/pull on gitlab
 
 SD1aRi8fJEkOICa4_mD17m86MQp1OjNsNwk.01.0z1mwdytc
+
+## Project architecture explanation 
+- rsl_rl/rsl_rl : local copy of the RSL-RL library which is an open-source library implementing algorithms/networks for RL learning for robots; it's copied locally bc it is modified to add the new proposed architecture. Sub-architecture : 
+    - runners : OnPolicy and Distillation runners manage the PPO and Student Distillation training loops
+    - algorithms : distillation and ppo algorithms
+    - modules : the proposed networks (for ppo and distillation training)
+
+=> BASICALLY EVERYTHING RELATED TO THE RL 
+
+- scripts : entry point of the code, contains the scripts that can be run from the command line, such as train.py or play.py. 
+    - train.py : define arguments (--task, ...), load env cfg and runner cfg from gym registry, create Isaac Lab env, instantiate the runner (ie the RL algo), run the algo, save logs
+    - play.py : same but doesn't learn, just apply policy from a checkpoint
+
+=> BASICALLY THE LAUNCHER
+
+- ame_locomotion : heart of the code, implements task-sepcific thinfs (terrain, observations, reward, ..)
+    - tasks/manager_based/ame_locomotion : 
+        - init : registers 2 Gym env (training or playing)
+        - 29dof/velocity_env_cfg_29dof.py : define environment config that tells which robot to use, which terrain to use, which observation to collect, which reward to compute, which termination conditions apply, sensor definitions, ... 
+        - mdp/ : modular decision process functions such as rewards, observations, ...
+        - terrains/terrain_cfg.py : defines the curriculum terrain with sub-terrain types and friction values
+        - agents/ame_rls_rl_ppo_cfg.py : define a runner cfg that configues the ActorCriticEncoder as the policy, the map dim, the Multi-Head Attention params, the PPO params, ... The network Actor Critic Encoder lives in the rsl_rl folder but is configured here
