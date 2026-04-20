@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import torch
+import numpy as np
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -11,6 +12,8 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors import RayCaster
 from isaaclab.utils.math import quat_apply_inverse, yaw_quat
 
+
+from ..terrains.terrain_cfg import SUBTERRAIN_TO_SEM
 
 def gait_phase(env: ManagerBasedRLEnv, period: float) -> torch.Tensor:
     if not hasattr(env, "episode_length_buf"):
@@ -136,3 +139,46 @@ def elevation_map(env: ManagerBasedEnv, sensor_cfg: SceneEntityCfg, noise: bool 
     #     return env._last_elevation_map.clone()
     # else:
     #     return current_map
+
+def semantic_map(env : ManagerBasedRLEnv, sensor_cfg, num_classes : int) -> torch.Tensor : 
+    """
+    Returns a flatten tensor encoding semantic label for each cell of each env in the simulation (one-hot encoding)
+    Shape : [num_envs, L*W*num_classes]
+    
+    Assume that eahc subterrain has only one class, which is correct for now since terrain tile are build to have a single environment
+
+    """
+    # Get raycaster sensor
+    sensor : RayCaster = env.scene.sensors[sensor_cfg.name]
+    ray_hits_w = sensor.data.ray_hits_w #xyz coord of each point in world coord, for each env/robot [N, L*W, 3]
+    num_envs = ray_hits_w.shape[0]
+    num_cells = ray_hits_w.shape[1]
+
+    # Get semantic class for hit points
+    terrain = env.scene.terrain
+    # each env/robot is on a specific terrain type "flat_forest_floor"/"water"/.. BUT terrain type is column nb not subtype, need to do mapping (as in friction)
+    subterrains = terrain.cfg.terrain_generator.sub_terrains
+    subterrains_names = list(subterrains.keys())
+    num_cols = terrain.cfg.terrain_generator.num_cols
+    proportions = np.array([cfg.proportion for cfg in subterrains.values()])
+    proportions /= np.sum(proportions)
+    cumsum = np.cumsum(proportions)
+    col_to_sub_idx = []
+    for col_idx in range(num_cols) : 
+        sub_idx = int(np.min(np.where(col_idx/num_cols + 0.001 < cumsum)[0]))
+        col_to_sub_idx.append(sub_idx)
+    col_to_sub_idx_tensor = torch.tensor(col_to_sub_idx, dtype=torch.long, device = env.device)
+    subtype = col_to_sub_idx_tensor[terrain.terrain_types] #[N]
+
+    semantic_map = torch.tensor(
+        SUBTERRAIN_TO_SEM, dtype=torch.long, device=env.device
+    )
+    semantic_class = semantic_map[subtype] #[N]
+    semantic_class_per_cell = semantic_class.unsqueeze(1).expand(num_envs, num_cells) #[N, L*W] -> 1 env on 1 subterrain, all cell in subterrain have same semantic val
+
+    # One hot encoding [N, L*W, num_classes] (all zeros except the correct class)
+    one_hot = torch.zeros(num_envs, num_cells, num_classes, dtype=torch.float32, device=env.device)
+    one_hot.scatter_(2, semantic_class_per_cell.unsqueeze(-1), 1.0)
+
+    return one_hot.reshape(num_envs, -1) #[N, L*W*num_classes]
+

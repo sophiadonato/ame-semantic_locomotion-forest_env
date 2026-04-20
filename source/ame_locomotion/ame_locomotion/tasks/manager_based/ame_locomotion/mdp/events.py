@@ -22,7 +22,7 @@ def randomize_friction_by_terrain(
     # shape: [num_envs, num_shapes, 3]
     num_shapes = current_materials.shape[1]
 
-    # Reconstruct column → sub-terrain name mapping
+    # Reconstruct column -> sub-terrain name mapping
     sub_terrains = terrain.cfg.terrain_generator.sub_terrains
     sub_terrain_names = list(sub_terrains.keys())
     num_cols = terrain.cfg.terrain_generator.num_cols

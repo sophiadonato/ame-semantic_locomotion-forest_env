@@ -25,6 +25,7 @@ class ActorCriticEncoder(nn.Module):
         # Terrain encoder parameters
         # map_scan_dim=(33, 21, 3),  # L=33, W=21, 3D coordinates
         map_scan_dim=(17, 11, 3),  # L=17, W=11, 3D coordinates
+        num_semantic_classes : int = 0,
         mha_dim=64,  # MHA feature dimension
         num_heads=16,  # Number of attention heads
         cnn_downsample=True,
@@ -38,10 +39,13 @@ class ActorCriticEncoder(nn.Module):
             )
         super().__init__()
 
-        self.map_scan_dim = map_scan_dim
+        self.num_semantic_classes = num_semantic_classes
+        L,W,coord_dim = map_scan_dim
+        coord_dim = coord_dim + num_semantic_classes
+        self.map_scan_dim = (L, W, coord_dim)
         self.mha_dim = mha_dim
         self.num_heads = num_heads
-        self.L, self.W, self.coord_dim = map_scan_dim
+        self.L, self.W, self.coord_dim = self.map_scan_dim
         self.cnn_downsample = cnn_downsample
         self.attach_global = attach_global
 

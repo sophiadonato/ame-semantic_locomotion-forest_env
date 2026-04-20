@@ -137,6 +137,10 @@ class ObservationsCfg:
             func=mdp.elevation_map,
             params={"sensor_cfg": SceneEntityCfg("height_scanner"), "noise": True},
         )
+        semantic_map = ObsTerm(
+            func=mdp.semantic_map,
+            params={"sensor_cfg" : SceneEntityCfg("height_scanner"), "num_classes" : 6},    
+        )
 
         def __post_init__(self):
             self.enable_corruption = True   # Enable observation noise (default False)
@@ -159,6 +163,10 @@ class ObservationsCfg:
         height_scan = ObsTerm(
             func=mdp.elevation_map,
             params={"sensor_cfg": SceneEntityCfg("height_scanner"), "noise": False},
+        )
+        semantic_map = ObsTerm(
+            func=mdp.semantic_map,
+            params={"sensor_cfg" : SceneEntityCfg("height_scanner"), "num_classes" : 6},    
         )
 
     # privileged observations

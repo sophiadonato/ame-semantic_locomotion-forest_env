@@ -82,7 +82,7 @@ TERRAIN_FRICTION = {
     "manmade_obstacle" : (0.85,0.85),
 }
 
-SUBTERRAIN_TO_SEM = {
+SUBTERRAIN_TO_SEM = [
     0, #forest flat = forest
     0, #forest slope = forest
     0, #forest wave = forest
@@ -92,7 +92,7 @@ SUBTERRAIN_TO_SEM = {
     4, #water = water
     4, #stepping stone over water = water => "be careful water crossing ahead"
     5, #log = tree
-}
+]
 
 NUM_TERRAIN_LABELS = 7
 
