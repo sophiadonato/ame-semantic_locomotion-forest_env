@@ -168,6 +168,9 @@ class ObservationsCfg:
             func=mdp.semantic_map,
             params={"sensor_cfg" : SceneEntityCfg("height_scanner"), "num_classes" : 6},    
         )
+        foot_friction = ObsTerm(
+            func=mdp.foot_friction_obs,
+        )
 
     # privileged observations
     critic: CriticCfg = CriticCfg()

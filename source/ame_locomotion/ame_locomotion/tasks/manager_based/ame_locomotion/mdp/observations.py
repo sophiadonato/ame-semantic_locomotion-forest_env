@@ -13,7 +13,7 @@ from isaaclab.sensors import RayCaster
 from isaaclab.utils.math import quat_apply_inverse, yaw_quat
 
 
-from ..terrains.terrain_cfg import SUBTERRAIN_TO_SEM
+from ..terrains.terrain_cfg import SUBTERRAIN_TO_SEM, TERRAIN_FRICTION
 
 def gait_phase(env: ManagerBasedRLEnv, period: float) -> torch.Tensor:
     if not hasattr(env, "episode_length_buf"):
@@ -158,7 +158,6 @@ def semantic_map(env : ManagerBasedRLEnv, sensor_cfg, num_classes : int) -> torc
     terrain = env.scene.terrain
     # each env/robot is on a specific terrain type "flat_forest_floor"/"water"/.. BUT terrain type is column nb not subtype, need to do mapping (as in friction)
     subterrains = terrain.cfg.terrain_generator.sub_terrains
-    subterrains_names = list(subterrains.keys())
     num_cols = terrain.cfg.terrain_generator.num_cols
     proportions = np.array([cfg.proportion for cfg in subterrains.values()])
     proportions /= np.sum(proportions)
@@ -181,4 +180,44 @@ def semantic_map(env : ManagerBasedRLEnv, sensor_cfg, num_classes : int) -> torc
     one_hot.scatter_(2, semantic_class_per_cell.unsqueeze(-1), 1.0)
 
     return one_hot.reshape(num_envs, -1) #[N, L*W*num_classes]
+
+def foot_friction_obs(env : ManagerBasedRLEnv) -> torch.Tensor :
+    terrain = env.scene.terrain
+    terain_types = terrain.terrain_types
+    
+    subterrains = terrain.cfg.terrain_generator.sub_terrains
+    subnames = list(subterrains.keys())
+    num_cols = terrain.cfg.terrain_generator.num_cols
+    proportions = np.array([cfg.proportion for cfg in subterrains.values()])
+    proportions /= np.sum(proportions)
+    cumsum = np.cumsum(proportions)
+
+    sub_to_friction = {
+        "forest_floor_flat": TERRAIN_FRICTION.get("forest_floor"),
+        "forest_floor_slope": TERRAIN_FRICTION.get("forest_floor"),
+        "forest_floor_wave": TERRAIN_FRICTION.get("forest_floor"),
+        "gravel": TERRAIN_FRICTION.get("gravel"),
+        "rocks": TERRAIN_FRICTION.get("rocks"),
+        "mud": TERRAIN_FRICTION.get("mud"),
+        "water": TERRAIN_FRICTION.get("water"),
+        "stepping_stones": TERRAIN_FRICTION.get("rocks"),
+        "logs": TERRAIN_FRICTION.get("tree"),
+    }
+
+    col_to_sf = []
+    col_to_df = []
+    for col in range(num_cols):
+        sub_idx = int(np.min(np.where(col/num_cols + 0.001 < cumsum)[0]))
+        name = subnames[sub_idx]
+        sf, df = sub_to_friction.get(name, (0.8,0.8))
+        col_to_sf.append(sf)
+        col_to_df.append(df)
+
+    sf_tensor = torch.tensor(col_to_sf, dtype=torch.float32, device=env.device)
+    df_tensor = torch.tensor(col_to_df, dtype=torch.float32, device=env.device)
+
+    static_friction = sf_tensor[terain_types]
+    dynamic_frcition = df_tensor[terain_types]
+    return torch.stack([static_friction, dynamic_frcition], dim=1)
+
 
