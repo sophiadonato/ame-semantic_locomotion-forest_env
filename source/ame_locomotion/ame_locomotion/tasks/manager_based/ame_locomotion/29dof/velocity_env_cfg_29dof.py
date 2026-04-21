@@ -141,6 +141,10 @@ class ObservationsCfg:
             func=mdp.semantic_map,
             params={"sensor_cfg" : SceneEntityCfg("height_scanner"), "num_classes" : 6},    
         )
+        foot_slip = ObsTerm(
+            func=mdp.foot_slip_obs,
+            params={"asset_cfg" : SceneEntityCfg("robot", body_names=".*_ankle_roll_link"), "sensor_cfg" : SceneEntityCfg("contact_forces", body_names=".*_ankle_roll_link"),},
+        )
 
         def __post_init__(self):
             self.enable_corruption = True   # Enable observation noise (default False)
@@ -167,6 +171,10 @@ class ObservationsCfg:
         semantic_map = ObsTerm(
             func=mdp.semantic_map,
             params={"sensor_cfg" : SceneEntityCfg("height_scanner"), "num_classes" : 6},    
+        )
+        foot_slip = ObsTerm(
+            func=mdp.foot_slip_obs,
+            params={"asset_cfg" : SceneEntityCfg("robot", body_names=".*_ankle_roll_link"), "sensor_cfg" : SceneEntityCfg("contact_forces", body_names=".*_ankle_roll_link"),},
         )
         foot_friction = ObsTerm(
             func=mdp.foot_friction_obs,

@@ -182,6 +182,11 @@ def semantic_map(env : ManagerBasedRLEnv, sensor_cfg, num_classes : int) -> torc
     return one_hot.reshape(num_envs, -1) #[N, L*W*num_classes]
 
 def foot_friction_obs(env : ManagerBasedRLEnv) -> torch.Tensor :
+    """
+    Returns the friction coefficients under each foot for each env/robot
+    Shape [Nx2]
+    Only used as priviledged information by the critic
+    """
     terrain = env.scene.terrain
     terain_types = terrain.terrain_types
     
@@ -219,5 +224,30 @@ def foot_friction_obs(env : ManagerBasedRLEnv) -> torch.Tensor :
     static_friction = sf_tensor[terain_types]
     dynamic_frcition = df_tensor[terain_types]
     return torch.stack([static_friction, dynamic_frcition], dim=1)
+
+
+
+def foot_slip_obs(env : ManagerBasedRLEnv, asset_cfg : SceneEntityCfg, sensor_cfg : SceneEntityCfg) -> torch.Tensor :
+    """
+    Returns, for each env, a slip signal. Robot is slipping if contact + feet moving in X or Y, when slipping the signal is >0, proportional to the speed of the mvmt
+    Allows to react faster to slipping
+    """
+    #asset_cfg = config of robot body (gives the feet), sensor_cfg = config of sensors (gives the feet sensors)
+    asset = env.scene[asset_cfg.name]
+    contact_sensor = env.scene.sensors[sensor_cfg.name]
+
+    foot_horizontal_velocity = asset.data.body_lin_vel_w[:, asset_cfg.body_ids, :2] #take foot XY vel
+    foot_speed = foot_horizontal_velocity.norm(dim=-1)
+
+    contact_magnitude = contact_sensor.data.net_forces_w[:, sensor_cfg.body_ids, :]
+    foot_touch_floor = contact_magnitude.norm(dim=-1) > 1.0 #magnitude of contact force is bigger than threshold? True -> robot touches the ground
+
+    slip = foot_speed * foot_touch_floor.float()
+
+    return slip
+    
+
+
+
 
 
