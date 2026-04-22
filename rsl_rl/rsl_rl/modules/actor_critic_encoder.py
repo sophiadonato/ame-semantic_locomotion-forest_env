@@ -40,12 +40,10 @@ class ActorCriticEncoder(nn.Module):
         super().__init__()
 
         self.num_semantic_classes = num_semantic_classes
-        L,W,coord_dim = map_scan_dim
-        coord_dim = coord_dim + num_semantic_classes
-        self.map_scan_dim = (L, W, coord_dim)
+        self.L, self.W, self.coord_dim = map_scan_dim
+        self.map_scan_dim = map_scan_dim
         self.mha_dim = mha_dim
         self.num_heads = num_heads
-        self.L, self.W, self.coord_dim = self.map_scan_dim
         self.cnn_downsample = cnn_downsample
         self.attach_global = attach_global
 
@@ -53,6 +51,11 @@ class ActorCriticEncoder(nn.Module):
         # self.cnn_output_dim = mha_dim - 3  # d-3
         # Option B (current): use pure CNN features as MHA input (no coord concat)
         self.cnn_output_dim = mha_dim
+
+        # Take semantic into account
+        self.xyz_size = self.L*self.W*self.coord_dim
+        self.sem_size = self.L*self.W*self.num_semantic_classes
+        self.map_total = self.xyz_size + self.sem_size
 
         self.obs_groups = obs_groups
         num_actor_obs = 0
@@ -64,13 +67,12 @@ class ActorCriticEncoder(nn.Module):
             assert len(obs[obs_group].shape) == 2, "The ActorCritic module only supports 1D observations."
             num_critic_obs += obs[obs_group].shape[-1]
 
-        map_scan_size = self.L * self.W * self.coord_dim
-        actor_proprio_dim = num_actor_obs - map_scan_size
-        critic_proprio_dim = num_critic_obs - map_scan_size
+        actor_proprio_dim = num_actor_obs - self.map_total
+        critic_proprio_dim = num_critic_obs - self.map_total
         if actor_proprio_dim <= 0 or critic_proprio_dim <= 0:
             raise ValueError(
                 f"proprio_dim incorrect, actor_proprio_dim={actor_proprio_dim}, critic_proprio_dim={critic_proprio_dim}"
-                f"actor={num_actor_obs}, critic={num_critic_obs}, map_scan={map_scan_size}"
+                f"actor={num_actor_obs}, critic={num_critic_obs}, map_scan={self.map_total}"
             )
 
         self.actor_proprio_dim = actor_proprio_dim
@@ -123,9 +125,11 @@ class ActorCriticEncoder(nn.Module):
 
     def _build_terrain_encoder(self, actor_proprio_dim, critic_proprio_dim, attach_global):
         """Build terrain encoder modules shared by actor and critic."""
+
+        # CNN for wyz geometry
         if not self.cnn_downsample:
             self.map_cnn = nn.Sequential(
-                nn.Conv2d(self.coord_dim, 16, kernel_size=5, padding=2),
+                nn.Conv2d(3, 16, kernel_size=5, padding=2),
                 nn.ReLU(),
                 nn.BatchNorm2d(16),
                 nn.Conv2d(16, self.cnn_output_dim, kernel_size=5, padding=2),
@@ -134,7 +138,7 @@ class ActorCriticEncoder(nn.Module):
             )
         else:
             self.map_cnn = nn.Sequential(
-                nn.Conv2d(self.coord_dim, 16, kernel_size=5, padding=2, stride=2),
+                nn.Conv2d(3, 16, kernel_size=5, padding=2, stride=2),
                 nn.ReLU(),
                 nn.BatchNorm2d(16),
                 nn.Conv2d(16, self.cnn_output_dim, kernel_size=3, padding=1),
@@ -142,6 +146,20 @@ class ActorCriticEncoder(nn.Module):
                 nn.BatchNorm2d(self.cnn_output_dim),
             )
 
+        # Semantic encoder - MLP per cell 
+        if self.num_semantic_classes > 0:
+            self.semantic_encoder = nn.Sequential(
+                nn.Linear(self.num_semantic_classes, 32), 
+                nn.ELU(),
+                nn.Linear(32, self.mha_dim),
+            )
+            # Fusion of geo and semantic features
+            self.fusion_projector = nn.Linear(self.mha_dim *2, self.mha_dim)
+        else :
+            self.semantic_encoder = None
+            self.fusion_projector = None
+
+        # Proprio embeddings
         self.actor_proprio_embedding = nn.Linear(actor_proprio_dim, self.mha_dim)
         self.critic_proprio_embedding = nn.Linear(critic_proprio_dim, self.mha_dim)
 
@@ -155,39 +173,48 @@ class ActorCriticEncoder(nn.Module):
         self.mha = nn.MultiheadAttention(embed_dim=self.mha_dim, num_heads=self.num_heads, batch_first=True)
         print(
             f"Terrain Encoder: CNN output dim={self.cnn_output_dim}, "
-            f"MHA dim={self.mha_dim}, heads={self.num_heads}"
+            f"MHA dim={self.mha_dim}, heads={self.num_heads},"
+            f"semantic classes= {self.num_semantic_classes}"
         )
 
     def _encode_terrain(self, obs):
         """Encode terrain/map observations into attention-ready features."""
         # Extract map scan from the tail of observation.
-        # Stored order and reshape order differ, so swap W/L in reshape to keep spatial alignment.
-        map_scan = obs[:, -self.L * self.W * self.coord_dim:].reshape(-1, self.W, self.L, self.coord_dim)
+        # Observatiosn look like that : [B x proprio | foot_slip | (foot_friction) | height_scan (xyz) | semantic_map]
+        
+        if self.num_semantic_classes > 0:
+            semantic_map_flatten = obs[:, -self.sem_size:]
+            xyz_map_flatten = obs[:, -self.map_total : -self.sem_size]
+        else :
+            semantic_map_flatten = None
+            xyz_map_flatten = obs[:, -self.xyz_size:]
+        
+        # Proprio = everything before the map
+        proprio_obs = obs[:, :-self.map_total]
+        
+        # CNN on height map
+        xyz_map = xyz_map_flatten.reshape(-1, self.W, self.L, 3)
+        height_map = xyz_map.permute(0, 3, 1, 2) #[B,3, W, L]
+        cnn_out = self.map_cnn(height_map)
+        B, C_out, H_out, W_out = cnn_out.shape
+        num_tokens = H_out*W_out
 
-        # Height-only variant
-        # height_map = map_scan[:, :, :, 2:3]  # [batch, W, L, 1]
-        # Full 3D-coordinate variant (current)
-        height_map = map_scan
+        cnn_features = cnn_out.permute(0,2,3,1).reshape(B, num_tokens, self.cnn_output_dim)
 
-        height_map = height_map.permute(0, 3, 1, 2)
-        cnn_features = self.map_cnn(height_map)
-        if not self.cnn_downsample:
-            cnn_features = cnn_features.permute(0, 2, 3, 1).reshape(-1, self.L * self.W, self.cnn_output_dim)
-        else:
-            cnn_features = cnn_features.permute(0, 2, 3, 1).reshape(-1, (self.L // 2 + 1) * (self.W // 2 + 1), self.cnn_output_dim)
-
-        # # Optional branch: concatenate sampled 3D coordinates with CNN features
-        # if not self.cnn_downsample:
-        #     coords = map_scan.reshape(-1, self.L * self.W, self.coord_dim)
-        #     local_features = torch.cat([cnn_features, coords], dim=-1)  # [batch, L*W, mha_dim]
-        # else:
-        #     # Downsample coordinates to match downsampled CNN grid
-        #     coords = map_scan[:, ::2, ::2, :].reshape(-1, (self.L // 2 + 1) * (self.W // 2 + 1), self.coord_dim)
-        #     local_features = torch.cat([cnn_features, coords], dim=-1)  # [batch, L'*W', mha_dim]
-        local_features = cnn_features  # Current setting: use CNN features only as local features
+        # MLP per cell on semantic map
+        if self.num_semantic_classes > 0 :
+            semantic_map = semantic_map_flatten.reshape(B, self.W, self.L, self.num_semantic_classes)
+            semantic_chw = semantic_map.permute(0,3,1, 2).float()
+            semantic_downsample = torch.nn.functional.interpolate(semantic_chw, size=(H_out, W_out), mode='nearest')
+            semantic_tokens = semantic_downsample.permute(0, 2, 3, 1).reshape(B, num_tokens, self.num_semantic_classes)
+            semantic_features = self.semantic_encoder(semantic_tokens)
+            # Fusion of geometry and semantics
+            fused = torch.cat([cnn_features, semantic_features], dim=-1)
+            local_features = self.fusion_projector(fused)
+        else :
+            local_features = cnn_features
         
         # Extract proprioceptive features (all non-map terms)
-        proprio_obs = obs[:, :-self.L * self.W * self.coord_dim]
         if proprio_obs.shape[1] == self.actor_proprio_dim:
             proprio_embedding = self.actor_proprio_embedding(proprio_obs)
         elif proprio_obs.shape[1] == self.critic_proprio_dim:

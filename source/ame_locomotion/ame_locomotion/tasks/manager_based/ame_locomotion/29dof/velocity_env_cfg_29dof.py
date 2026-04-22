@@ -133,6 +133,10 @@ class ObservationsCfg:
         joint_pos = ObsTerm(func=mdp.joint_pos_rel, noise=Unoise(n_min=-0.01, n_max=0.01))
         joint_vel = ObsTerm(func=mdp.joint_vel_rel, scale=0.05, noise=Unoise(n_min=-2.0, n_max=2.0))    # 1.5
         actions = ObsTerm(func=mdp.last_action)
+        foot_slip = ObsTerm(
+            func=mdp.foot_slip_obs,
+            params={"asset_cfg" : SceneEntityCfg("robot", body_names=".*_ankle_roll_link"), "sensor_cfg" : SceneEntityCfg("contact_forces", body_names=".*_ankle_roll_link"),},
+        )
         height_scan = ObsTerm(
             func=mdp.elevation_map,
             params={"sensor_cfg": SceneEntityCfg("height_scanner"), "noise": True},
@@ -140,10 +144,6 @@ class ObservationsCfg:
         semantic_map = ObsTerm(
             func=mdp.semantic_map,
             params={"sensor_cfg" : SceneEntityCfg("height_scanner"), "num_classes" : 6},    
-        )
-        foot_slip = ObsTerm(
-            func=mdp.foot_slip_obs,
-            params={"asset_cfg" : SceneEntityCfg("robot", body_names=".*_ankle_roll_link"), "sensor_cfg" : SceneEntityCfg("contact_forces", body_names=".*_ankle_roll_link"),},
         )
 
         def __post_init__(self):
@@ -164,6 +164,13 @@ class ObservationsCfg:
         joint_pos = ObsTerm(func=mdp.joint_pos_rel)
         joint_vel = ObsTerm(func=mdp.joint_vel_rel, scale=0.05)
         actions = ObsTerm(func=mdp.last_action)
+        foot_slip = ObsTerm(
+            func=mdp.foot_slip_obs,
+            params={"asset_cfg" : SceneEntityCfg("robot", body_names=".*_ankle_roll_link"), "sensor_cfg" : SceneEntityCfg("contact_forces", body_names=".*_ankle_roll_link"),},
+        )
+        foot_friction = ObsTerm(
+            func=mdp.foot_friction_obs,
+        )
         height_scan = ObsTerm(
             func=mdp.elevation_map,
             params={"sensor_cfg": SceneEntityCfg("height_scanner"), "noise": False},
@@ -171,13 +178,6 @@ class ObservationsCfg:
         semantic_map = ObsTerm(
             func=mdp.semantic_map,
             params={"sensor_cfg" : SceneEntityCfg("height_scanner"), "num_classes" : 6},    
-        )
-        foot_slip = ObsTerm(
-            func=mdp.foot_slip_obs,
-            params={"asset_cfg" : SceneEntityCfg("robot", body_names=".*_ankle_roll_link"), "sensor_cfg" : SceneEntityCfg("contact_forces", body_names=".*_ankle_roll_link"),},
-        )
-        foot_friction = ObsTerm(
-            func=mdp.foot_friction_obs,
         )
 
     # privileged observations
