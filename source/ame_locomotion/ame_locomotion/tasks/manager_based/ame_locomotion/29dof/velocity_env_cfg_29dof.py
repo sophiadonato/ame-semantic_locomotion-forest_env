@@ -35,6 +35,7 @@ FINETUNE = False
 from ame_locomotion.tasks.manager_based.ame_locomotion.terrains.terrain_cfg import ROUGH_TERRAINS_CFG, FOREST_TERRAIN_CFG, NUM_TERRAIN_LABELS, TERRAIN_SEMANTIC_LABELS, TERRAIN_FRICTION # isort: skip
 from ame_locomotion.tasks.manager_based.ame_locomotion.terrains.finetune_terrain_cfg import FINETUNE_ROUGH_TERRAINS_CFG
 from ame_locomotion.tasks.manager_based.ame_locomotion.assets.robots.unitree import UNITREE_G1_29DOF_CFG as ROBOT_CFG
+from ame_locomotion.tasks.manager_based.ame_locomotion.terrains.loco_hf_terrains_cfg import HfStonesBridgeTerrainCfg
 ##
 # Scene definition
 ##
@@ -589,7 +590,7 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
         super().__post_init__()
 
         # make a smaller scene for play
-        self.scene.num_envs = 50
+        self.scene.num_envs = 10
         self.scene.env_spacing = 2.5
         self.episode_length_s = 40.0
         
@@ -623,52 +624,84 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
         # reduce the number of terrains to save memory
         if self.scene.terrain.terrain_generator is not None:
             self.scene.terrain.terrain_generator.num_rows = 1
-            self.scene.terrain.terrain_generator.num_cols = 1
+            self.scene.terrain.terrain_generator.num_cols = 9
             self.scene.terrain.terrain_generator.curriculum = False
             self.scene.terrain.terrain_generator.size = (8.0, 8.0)
-            self.scene.terrain.terrain_generator.sub_terrains =  {
-                # "pyramid_stairs": terrain_gen.MeshPyramidStairsTerrainCfg(
-                #     proportion=0.3,
-                #     step_height_range=(0.15, 0.15),
-                #     step_width=0.4,
-                #     platform_width=3.0,
-                #     border_width=1.0,
-                #     holes=False,
-                # ),
-                # "pyramid_stairs_inv": terrain_gen.MeshInvertedPyramidStairsTerrainCfg(
-                #     proportion=0.3,
-                #     step_height_range=(0.15, 0.15),
-                #     step_width=0.3,
-                #     platform_width=3.0,
-                #     border_width=1.0,
-                #     holes=False,
-                # ),
-                # "boxes": terrain_gen.MeshRandomGridTerrainCfg(
-                #     proportion=0.2, grid_width=0.45, grid_height_range=(0.1, 0.1), platform_width=2.0
-                # ),
-                # "random_rough": terrain_gen.HfRandomUniformTerrainCfg(
-                #     proportion=0.1, noise_range=(0.02, 0.1), noise_step=0.01, border_width=0.25
-                # ),
-                # "hf_steppingstones": terrain_gen.HfSteppingStonesTerrainCfg(
-                #     proportion=1.0, stone_height_max=0.0, stone_width_range=(0.3, 0.3), stone_distance_range=(0.2, 0.2), platform_width=2.0,
-                #     holes_depth=-2.0, border_width=0.25
-                # ),
-                # "stonebridge": terrain_gen.HfStonesBridgeTerrainCfg(
-                #     proportion=1.0, platform_width=2.0, border_width=0.25, holes_depth=-2.0,
-                #     stone_height_max=0.0, stone_width_range=(0.3, 0.3), stone_distance_range=(0.2, 0.2),
-                #     stone_length_range=(0.4, 0.4), stone_lateral_distance_range=(0.0, 0.0)
-                # ),
-                "stakes": terrain_gen.HfAlternateColumnStakesTerrainCfg(
-                    proportion=0.5, stake_height_max=0.0, stake_side_range=(0.2, 0.2), stake_gap_range=(0.3, 0.3),
-                    column_gap_range=(0.3, 0.3), column_jitter=0.0, holes_depth=-2.0, platform_width=2.0, border_width=0.25
+            self.scene.terrain.terrain_generator.sub_terrains = {
+                """
+                "forest_floor_flat": terrain_gen.HfRandomUniformTerrainCfg(
+                    proportion=0.11,
+                    noise_range = (0.01, 0.04), 
+                    noise_step  = 0.01, 
+                    border_width = 0.25,
                 ),
-                # "hf_gaps": terrain_gen.HfConcentricGapTerrainCfg(
-                #             proportion=0.5, gap_width_range=(0.5, 0.5), platform_width=2.0, border_width=0.25, gap_depth=-1.0,
-                #             ground_width_range=(0.5, 0.5), ground_height_max=0.0
-                # ),
-                # "rails": terrain_gen.MeshRailsTerrainCfg(
-                #     proportion=0.1, rail_height_range=(0.30, 0.30), rail_thickness_range=(0.3, 0.3), platform_width=2.0
-                # ),
+
+                "forest_floor_slope" : terrain_gen.HfPyramidSlopedTerrainCfg(
+                    proportion=0.11,
+                    slope_range = (0.1, 0.4),
+                    platform_width = 2.0,
+                    border_width = 0.25,
+                ),
+
+                "forest_floor_wave" : terrain_gen.HfWaveTerrainCfg(
+                    proportion=0.11,
+                    amplitude_range=(0.05, 0.15),
+                    num_waves=2,
+                    border_width = 0.25,
+                ),
+
+                "gravel": terrain_gen.HfRandomUniformTerrainCfg(
+                    proportion=0.11,
+                    noise_range = (0.03, 0.08), 
+                    noise_step  = 0.01, 
+                    border_width = 0.25,
+                ),
+
+                "rocks": terrain_gen.MeshRandomGridTerrainCfg(
+                    proportion = 0.11, 
+                    grid_width = 0.45,
+                    grid_height_range = (0.05, 0.18),
+                    platform_width = 2.0,
+                ),
+
+                "mud" : terrain_gen.HfRandomUniformTerrainCfg(
+                    proportion=0.11,
+                    noise_range = (0.005, 0.02), 
+                    noise_step  = 0.005, 
+                    border_width = 0.25,
+                ),
+
+                "water" : terrain_gen.HfRandomUniformTerrainCfg(
+                    proportion=0.11,
+                    noise_range = (0.0, 0.01), 
+                    noise_step  = 0.005, 
+                    border_width = 0.25,
+                ),
+
+                "logs" : terrain_gen.HfDiscreteObstaclesTerrainCfg(
+                    proportion=0.12,
+                    obstacle_height_mode="fixed",
+                    obstacle_height_range=(0.5, 1.5),
+                    obstacle_width_range = (0.2, 0.5),
+                    num_obstacles = 6,
+                    platform_width=2.0,
+                    border_width=0.25,
+                ),
+                """
+            
+
+                "stepping_stones" : HfStonesBridgeTerrainCfg(
+                    proportion= 0.99,
+                    stone_height_max = 0.05,
+                    stone_width_range=(0.3, 0.5),
+                    stone_length_range = (0.4, 0.7),
+                    stone_distance_range=(0.1, 0.3),
+                    stone_lateral_distance_range = (0.0, 0.1),
+                    platform_width = 2.0,
+                    holes_depth = -1.0, 
+                    border_width = 0.25,
+                ),
+       
             }
 
         self.commands.base_velocity.ranges.lin_vel_x = (1.0, 1.0)
