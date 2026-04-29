@@ -108,42 +108,42 @@ FOREST_TERRAIN_CFG = TerrainGeneratorCfg(
     sub_terrains={
 
         "forest_floor_flat": terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=0.07,
+            proportion=0.09,
             noise_range = (0.01, 0.04), 
             noise_step  = 0.01, 
             border_width = 0.25,
         ),
 
         "forest_floor_slope" : terrain_gen.HfPyramidSlopedTerrainCfg(
-            proportion=0.07,
+            proportion=0.09,
             slope_range = (0.1, 0.4),
             platform_width = 2.0,
             border_width = 0.25,
         ),
 
         "forest_floor_wave" : terrain_gen.HfWaveTerrainCfg(
-            proportion=0.07,
+            proportion=0.09,
             amplitude_range=(0.05, 0.15),
             num_waves=2,
             border_width = 0.25,
         ),
 
         "gravel": terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=0.15,
+            proportion=0.09,
             noise_range = (0.03, 0.08), 
             noise_step  = 0.01, 
             border_width = 0.25,
         ),
 
         "rocks": terrain_gen.MeshRandomGridTerrainCfg(
-            proportion = 0.15, 
+            proportion = 0.09, 
             grid_width = 0.45,
             grid_height_range = (0.05, 0.18),
             platform_width = 2.0,
         ),
 
         "mud" : terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=0.15,
+            proportion=0.09,
             noise_range = (0.005, 0.02), 
             noise_step  = 0.005, 
             border_width = 0.25,
@@ -169,7 +169,7 @@ FOREST_TERRAIN_CFG = TerrainGeneratorCfg(
         ),
 
         "logs" : terrain_gen.HfDiscreteObstaclesTerrainCfg(
-            proportion=0.16,
+            proportion=0.19,
             obstacle_height_mode="fixed",
             obstacle_height_range=(0.5, 1.5),
             obstacle_width_range = (0.2, 0.5),

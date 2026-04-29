@@ -328,6 +328,17 @@ class RewardsCfg:
     action_rate_l2 = RewTerm(func=mdp.action_rate_l2, weight=-0.01)
     flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=-2.0)
 
+    obstacle = RewTerm(
+        func=mdp.obstacle_avoidance, 
+        weight=2.0,
+        params={
+            "sensor_cfg" : SceneEntityCfg("height_scanner"),
+            "height_threshold" : 0.2,
+            "lookahead_fraction" : 0.5,
+        }
+    )
+
+
     # -- style
     feet_air_time = RewTerm(
         func=mdp.feet_air_time_positive_biped,
@@ -546,6 +557,7 @@ class G1RoughEnvCfg(ManagerBasedRLEnvCfg):
             self.rewards.joint_deviation_hip.weight = -0.1
             self.rewards.joint_deviation_arms.weight = -0.3
             self.rewards.joint_deviation_waists.weight = -1.0
+            self.rewards.obstacle.weight = -3.0
         else:
             # Randomization
             self.events.push_robot = None
@@ -581,6 +593,7 @@ class G1RoughEnvCfg(ManagerBasedRLEnvCfg):
             self.rewards.joint_deviation_hip.weight = -0.1
             self.rewards.joint_deviation_arms.weight = -0.3
             self.rewards.joint_deviation_waists.weight = -1.0
+            self.rewards.obstacle.weight = -2.0
         
 
 @configclass
@@ -628,7 +641,7 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
             self.scene.terrain.terrain_generator.curriculum = False
             self.scene.terrain.terrain_generator.size = (8.0, 8.0)
             self.scene.terrain.terrain_generator.sub_terrains = {
-                """
+                
                 "forest_floor_flat": terrain_gen.HfRandomUniformTerrainCfg(
                     proportion=0.11,
                     noise_range = (0.01, 0.04), 
@@ -677,6 +690,7 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
                     noise_step  = 0.005, 
                     border_width = 0.25,
                 ),
+                
 
                 "logs" : terrain_gen.HfDiscreteObstaclesTerrainCfg(
                     proportion=0.12,
@@ -687,11 +701,11 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
                     platform_width=2.0,
                     border_width=0.25,
                 ),
-                """
+                
             
 
                 "stepping_stones" : HfStonesBridgeTerrainCfg(
-                    proportion= 0.99,
+                    proportion= 0.11,
                     stone_height_max = 0.05,
                     stone_width_range=(0.3, 0.5),
                     stone_length_range = (0.4, 0.7),

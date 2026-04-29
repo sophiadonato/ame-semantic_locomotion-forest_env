@@ -7,8 +7,9 @@ import math
 import isaaclab.utils.math as math_utils
 from isaaclab.assets import Articulation, RigidObject
 from isaaclab.managers import SceneEntityCfg
-from isaaclab.sensors import ContactSensor
+from isaaclab.sensors import ContactSensor, RayCaster
 from isaaclab.utils.warp import raycast_mesh
+from isaaclab.utils.math import quat_apply_inverse, yaw_quat
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -348,3 +349,39 @@ def heading_command_error_abs(env: ManagerBasedRLEnv, command_name: str) -> torc
     command = env.command_manager.get_command(command_name)
     heading_b = command[:, 3]
     return heading_b.abs()
+
+
+def obstacle_avoidance(env : ManagerBasedRLEnv, sensor_cfg : SceneEntityCfg, height_threshold : float = 0.3, lookahead_fraction : float = 0.4) -> torch.Tensor :
+    "Penalize robot for moving into obstacles such as trees"
+    sensor : RayCaster = env.scene.sensors[sensor_cfg.name]
+    relative_pos_w = sensor.data.ray_hits_w - sensor.data.pos_w.unsqueeze(1)
+
+    N, B, _ = relative_pos_w.shape
+    L, W = 17, 11
+
+    # Get height map in sensor local frame (done in elevation_map building)
+
+    sensor_quat = sensor.data.quat_w  # (N, 4)
+    # Handle different sensor alignments
+    alignment = getattr(sensor.cfg, "ray_alignment", "base")
+    if alignment == "yaw":
+        sensor_quat = yaw_quat(sensor_quat)
+
+    sensor_quat_expanded = (sensor_quat.unsqueeze(1).expand(N, B, 4).reshape(N*B, 4)).to(torch.float)
+    relative_pos_w_reshaped = relative_pos_w.reshape(N*B, 3)
+    sensor_coords = quat_apply_inverse(sensor_quat_expanded, relative_pos_w_reshaped)
+    sensor_coords = sensor_coords.reshape(N, B, 3)
+    sensor_coords = torch.nan_to_num(sensor_coords)
+    height_map = sensor_coords[..., 2].reshape(N, L, W)
+
+    # Cell above trehsold = obstacle
+    lookahead = int(L*lookahead_fraction)
+    front_height = height_map[:, :lookahead, :] #[N, lookahead, W]
+
+    max_front_height = front_height.amax(dim=(1,2)) #[N]
+
+    obstacle = torch.clamp( max_front_height - height_threshold, min=0.0) #obstacle signal prop to diff between max height ahead and threshold, 0 if max height ahead small (no obstacle)
+
+    return obstacle 
+
+

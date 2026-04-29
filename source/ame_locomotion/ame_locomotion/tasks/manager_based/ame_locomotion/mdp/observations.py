@@ -120,7 +120,7 @@ def elevation_map(env: ManagerBasedEnv, sensor_cfg: SceneEntityCfg, noise: bool 
         sensor_coords[..., 2] += offset_noise
         
     # Clip height values
-    sensor_coords[..., 2] = torch.clamp(sensor_coords[..., 2], min=-1.2, max=0.0)
+    sensor_coords[..., 2] = torch.clamp(sensor_coords[..., 2], min=-1.2, max=1.0)
 
     current_map = sensor_coords.reshape(N, B * 3)
 
