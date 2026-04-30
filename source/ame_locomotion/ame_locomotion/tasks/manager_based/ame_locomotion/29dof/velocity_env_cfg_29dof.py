@@ -643,49 +643,49 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
             self.scene.terrain.terrain_generator.sub_terrains = {
                 
                 "forest_floor_flat": terrain_gen.HfRandomUniformTerrainCfg(
-                    proportion=0.11,
+                    proportion=0.00,
                     noise_range = (0.01, 0.04), 
                     noise_step  = 0.01, 
                     border_width = 0.25,
                 ),
 
                 "forest_floor_slope" : terrain_gen.HfPyramidSlopedTerrainCfg(
-                    proportion=0.11,
+                    proportion=0.0,
                     slope_range = (0.1, 0.4),
                     platform_width = 2.0,
                     border_width = 0.25,
                 ),
 
                 "forest_floor_wave" : terrain_gen.HfWaveTerrainCfg(
-                    proportion=0.11,
+                    proportion=0.0,
                     amplitude_range=(0.05, 0.15),
                     num_waves=2,
                     border_width = 0.25,
                 ),
 
                 "gravel": terrain_gen.HfRandomUniformTerrainCfg(
-                    proportion=0.11,
+                    proportion=0.0,
                     noise_range = (0.03, 0.08), 
                     noise_step  = 0.01, 
                     border_width = 0.25,
                 ),
 
                 "rocks": terrain_gen.MeshRandomGridTerrainCfg(
-                    proportion = 0.11, 
+                    proportion = 0.0, 
                     grid_width = 0.45,
                     grid_height_range = (0.05, 0.18),
                     platform_width = 2.0,
                 ),
 
                 "mud" : terrain_gen.HfRandomUniformTerrainCfg(
-                    proportion=0.11,
+                    proportion=0.0,
                     noise_range = (0.005, 0.02), 
                     noise_step  = 0.005, 
                     border_width = 0.25,
                 ),
 
                 "water" : terrain_gen.HfRandomUniformTerrainCfg(
-                    proportion=0.11,
+                    proportion=0.0,
                     noise_range = (0.0, 0.01), 
                     noise_step  = 0.005, 
                     border_width = 0.25,
@@ -693,7 +693,7 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
                 
 
                 "logs" : terrain_gen.HfDiscreteObstaclesTerrainCfg(
-                    proportion=0.12,
+                    proportion=0.0,
                     obstacle_height_mode="fixed",
                     obstacle_height_range=(0.5, 1.5),
                     obstacle_width_range = (0.2, 0.5),
@@ -705,7 +705,7 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
             
 
                 "stepping_stones" : HfStonesBridgeTerrainCfg(
-                    proportion= 0.11,
+                    proportion= 0.9,
                     stone_height_max = 0.05,
                     stone_width_range=(0.3, 0.5),
                     stone_length_range = (0.4, 0.7),
