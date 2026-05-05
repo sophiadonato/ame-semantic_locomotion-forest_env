@@ -67,8 +67,7 @@ TERRAIN_SEMANTIC_LABELS = {
     "rocks" : 2, 
     "mud" : 3, 
     "water" : 4, 
-    "tree" : 5,
-    "manmade_obstacle" : 6, # no sub terrain just easier for real world transfer
+    "tree" : 5
 }
 
 TERRAIN_FRICTION = {
@@ -76,25 +75,24 @@ TERRAIN_FRICTION = {
     "forest_floor" : (0.8, 0.8),
     "gravel" : (0.7, 0.7), 
     "rocks" : (0.9, 0.9), 
-    "mud" : (0.45, 0.35), 
-    "water" : (0.35, 0.25), 
-    "tree" : (0.75, 0.75),
-    "manmade_obstacle" : (0.85,0.85),
+    "mud" : (0.3, 0.2), #(0.45, 0.35)
+    "water" : (0.2, 0.15),   #(0.35, 0.25)
+    "tree" : (0.75, 0.75)
 }
 
-SUBTERRAIN_TO_SEM = [
-    0, #forest flat = forest
-    0, #forest slope = forest
-    0, #forest wave = forest
-    1, #gravel = gravel
-    2, #rocks = rocks
-    3, #mud = mud
-    4, #water = water
-    4, #stepping stone over water = water => "be careful water crossing ahead"
-    5, #log = tree
-]
+SUBTERRAIN_LABELS = {
+    "forest_floor_flat" : "forest_floor", #forest flat = forest
+    "forest_floor_slope" : "forest_floor", #forest slope = forest
+    "forest_floor_wave" : "forest_floor", #forest wave = forest
+    "gravel" : "gravel", #gravel = gravel
+    "rocks" : "rocks", #rocks = rocks
+    "mud" : "mud", #mud = mud
+    "water" : "water", #water = water
+    "stepping_stones" : "water", #stepping stone over water = water => "be careful water crossing ahead"
+    "logs" : "tree", #log = tree
+}
 
-NUM_TERRAIN_LABELS = 7
+NUM_TERRAIN_LABELS = 6
 
 FOREST_TERRAIN_CFG = TerrainGeneratorCfg(
     size=(8.0, 8.0),
@@ -108,42 +106,42 @@ FOREST_TERRAIN_CFG = TerrainGeneratorCfg(
     sub_terrains={
 
         "forest_floor_flat": terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=0.11,
+            proportion=0.1,
             noise_range = (0.01, 0.04), 
             noise_step  = 0.01, 
             border_width = 0.25,
         ),
 
         "forest_floor_slope" : terrain_gen.HfPyramidSlopedTerrainCfg(
-            proportion=0.11,
+            proportion=0.1,
             slope_range = (0.1, 0.4),
             platform_width = 2.0,
             border_width = 0.25,
         ),
 
         "forest_floor_wave" : terrain_gen.HfWaveTerrainCfg(
-            proportion=0.11,
+            proportion=0.1,
             amplitude_range=(0.05, 0.15),
             num_waves=2,
             border_width = 0.25,
         ),
 
         "gravel": terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=0.11,
+            proportion=0.1,
             noise_range = (0.03, 0.08), 
             noise_step  = 0.01, 
             border_width = 0.25,
         ),
 
         "rocks": terrain_gen.MeshRandomGridTerrainCfg(
-            proportion = 0.11, 
+            proportion = 0.2, 
             grid_width = 0.45,
             grid_height_range = (0.05, 0.18),
             platform_width = 2.0,
         ),
 
         "mud" : terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=0.11,
+            proportion=0.1,
             noise_range = (0.005, 0.02), 
             noise_step  = 0.005, 
             border_width = 0.25,
@@ -157,7 +155,7 @@ FOREST_TERRAIN_CFG = TerrainGeneratorCfg(
         ),
 
         "stepping_stones" : HfStonesBridgeTerrainCfg(
-            proportion= 0.12,
+            proportion= 0.3,
             stone_height_max = 0.05,
             stone_width_range=(0.3, 0.5),
             stone_length_range = (0.4, 0.7),
@@ -169,7 +167,7 @@ FOREST_TERRAIN_CFG = TerrainGeneratorCfg(
         ),
 
         "logs" : terrain_gen.HfDiscreteObstaclesTerrainCfg(
-            proportion=0.11,
+            proportion=0.0,
             obstacle_height_mode="fixed",
             obstacle_height_range=(0.5, 1.5),
             obstacle_width_range = (0.2, 0.5),

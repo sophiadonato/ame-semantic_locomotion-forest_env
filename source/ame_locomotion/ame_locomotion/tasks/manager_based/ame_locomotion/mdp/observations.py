@@ -13,7 +13,7 @@ from isaaclab.sensors import RayCaster
 from isaaclab.utils.math import quat_apply_inverse, yaw_quat
 
 
-from ..terrains.terrain_cfg import SUBTERRAIN_TO_SEM, TERRAIN_FRICTION
+from ..terrains.terrain_cfg import SUBTERRAIN_LABELS, TERRAIN_FRICTION, TERRAIN_SEMANTIC_LABELS
 
 def gait_phase(env: ManagerBasedRLEnv, period: float) -> torch.Tensor:
     if not hasattr(env, "episode_length_buf"):
@@ -156,9 +156,11 @@ def semantic_map(env : ManagerBasedRLEnv, sensor_cfg, num_classes : int) -> torc
 
     # Get semantic class for hit points
     terrain = env.scene.terrain
-    # each env/robot is on a specific terrain type "flat_forest_floor"/"water"/.. BUT terrain type is column nb not subtype, need to do mapping (as in friction)
     subterrains = terrain.cfg.terrain_generator.sub_terrains
+    subterrain_names = list(subterrains.keys())
     num_cols = terrain.cfg.terrain_generator.num_cols
+
+    # each env/robot is on a specific terrain type "flat_forest_floor"/"water"/.. BUT terrain type is column nb not subtype, need to do mapping (as in friction)
     proportions = np.array([cfg.proportion for cfg in subterrains.values()])
     proportions /= np.sum(proportions)
     cumsum = np.cumsum(proportions)
@@ -167,12 +169,13 @@ def semantic_map(env : ManagerBasedRLEnv, sensor_cfg, num_classes : int) -> torc
         sub_idx = int(np.min(np.where(col_idx/num_cols + 0.001 < cumsum)[0]))
         col_to_sub_idx.append(sub_idx)
     col_to_sub_idx_tensor = torch.tensor(col_to_sub_idx, dtype=torch.long, device = env.device)
-    subtype = col_to_sub_idx_tensor[terrain.terrain_types] #[N]
 
-    semantic_map = torch.tensor(
-        SUBTERRAIN_TO_SEM, dtype=torch.long, device=env.device
-    )
-    semantic_class = semantic_map[subtype] #[N]
+    sub_to_sem = torch.tensor([
+        TERRAIN_SEMANTIC_LABELS[SUBTERRAIN_LABELS[name]] for name in subterrain_names
+    ], dtype = torch.long, device=env.device)
+
+    subtype = col_to_sub_idx_tensor[terrain.terrain_types] #[N]
+    semantic_class = sub_to_sem[subtype] #[N]
     semantic_class_per_cell = semantic_class.unsqueeze(1).expand(num_envs, num_cells) #[N, L*W] -> 1 env on 1 subterrain, all cell in subterrain have same semantic val
 
     # One hot encoding [N, L*W, num_classes] (all zeros except the correct class)
@@ -204,7 +207,6 @@ def foot_friction_obs(env : ManagerBasedRLEnv) -> torch.Tensor :
         "gravel": TERRAIN_FRICTION.get("gravel"),
         "rocks": TERRAIN_FRICTION.get("rocks"),
         "mud": TERRAIN_FRICTION.get("mud"),
-        "water": TERRAIN_FRICTION.get("water"),
         "stepping_stones": TERRAIN_FRICTION.get("rocks"),
         "logs": TERRAIN_FRICTION.get("tree"),
     }
