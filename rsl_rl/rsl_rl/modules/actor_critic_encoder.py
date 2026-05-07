@@ -26,8 +26,7 @@ class ActorCriticEncoder(nn.Module):
         # map_scan_dim=(33, 21, 3),  # L=33, W=21, 3D coordinates
         map_scan_dim=(17, 11, 3),  # L=17, W=11, 3D coordinates
         num_semantic_classes : int = 0,
-        mha_dim=64,  # MHA feature dimension
-        num_heads=16,  # Number of attention heads
+        mha_dim=64,  # MHA feature dimension (here encoding)
         cnn_downsample=True,
         attach_global=False,  # Add max-pooled global feature to query and policy input
         **kwargs,
@@ -43,7 +42,6 @@ class ActorCriticEncoder(nn.Module):
         self.L, self.W, self.coord_dim = map_scan_dim
         self.map_scan_dim = map_scan_dim
         self.mha_dim = mha_dim
-        self.num_heads = num_heads
         self.cnn_downsample = cnn_downsample
         self.attach_global = attach_global
 
@@ -107,7 +105,6 @@ class ActorCriticEncoder(nn.Module):
         if self.attach_global:
             print(f"Encoder Query Projector: {self.query_projector}")
             print(f"Encoder Global MLP: {self.global_encoder}")
-        print(f"Encoder MHA: {self.mha}")
         print(f"Encoder Actor Proprio: {self.actor_proprio_embedding}")
         print(f"Encoder Critic Proprio: {self.critic_proprio_embedding}")
 
@@ -146,30 +143,17 @@ class ActorCriticEncoder(nn.Module):
                 nn.BatchNorm2d(self.cnn_output_dim),
             )
 
-        # Semantic encoder - CNN
+        # Semantic encoder - MLP per cell 
         if self.num_semantic_classes > 0:
-            if not self.cnn_downsample : 
-                self.semantic_cnn = nn.Sequential(
-                    nn.Conv2d(self.num_semantic_classes, 16, kernel_size = 5, padding =2),
-                    nn.ReLU(),
-                    nn.BatchNorm2d(16),
-                    nn.Conv2d(16, self.cnn_output_dim, kernel_size=5, padding=2),
-                    nn.ReLU(),
-                    nn.BatchNorm2d(self.cnn_output_dim),
-                )
-            else: 
-                self.semantic_cnn = nn.Sequential(
-                    nn.Conv2d(self.num_semantic_classes, 16, kernel_size = 5, padding =2, stride=2),
-                    nn.ReLU(),
-                    nn.BatchNorm2d(16),
-                    nn.Conv2d(16, self.cnn_output_dim, kernel_size=3, padding=1),
-                    nn.ReLU(),
-                    nn.BatchNorm2d(self.cnn_output_dim),
-                )
-            self.fusion_projector = nn.Linear(self.mha_dim*2, self.mha_dim)
-            
+            self.semantic_encoder = nn.Sequential(
+                nn.Linear(self.num_semantic_classes, 32), 
+                nn.ELU(),
+                nn.Linear(32, self.mha_dim),
+            )
+            # Fusion of geo and semantic features
+            self.fusion_projector = nn.Linear(self.mha_dim *2, self.mha_dim)
         else :
-            self.semantic_cnn = None
+            self.semantic_encoder = None
             self.fusion_projector = None
 
         # Proprio embeddings
@@ -183,10 +167,12 @@ class ActorCriticEncoder(nn.Module):
             self.global_encoder = None
             self.query_projector = None
 
-        self.mha = nn.MultiheadAttention(embed_dim=self.mha_dim, num_heads=self.num_heads, batch_first=True)
+        self.maxpooling = nn.Linear(self.mha_dim, self.mha_dim)
         print(
             f"Terrain Encoder: CNN output dim={self.cnn_output_dim}, "
-            f"MHA dim={self.mha_dim}, heads={self.num_heads},"
+            f"Semantic Encoder : MLP, "
+            f"Network type : max pooling,"
+            f"Encoding dim={self.mha_dim},"
             f"semantic classes= {self.num_semantic_classes}"
         )
 
@@ -214,51 +200,26 @@ class ActorCriticEncoder(nn.Module):
 
         cnn_features = cnn_out.permute(0,2,3,1).reshape(B, num_tokens, self.cnn_output_dim)
 
-        # CNN on semantic map
+        # MLP per cell on semantic map
         if self.num_semantic_classes > 0 :
             semantic_map = semantic_map_flatten.reshape(B, self.W, self.L, self.num_semantic_classes)
             semantic_chw = semantic_map.permute(0,3,1, 2).float()
-            
-            semantic_cnn_out = self.semantic_cnn(semantic_chw)
-            semantic_features = semantic_cnn_out.permute(0, 2, 3, 1).reshape(B, num_tokens, self.mha_dim)
+            semantic_downsample = torch.nn.functional.interpolate(semantic_chw, size=(H_out, W_out), mode='nearest')
+            semantic_tokens = semantic_downsample.permute(0, 2, 3, 1).reshape(B, num_tokens, self.num_semantic_classes)
+            semantic_features = self.semantic_encoder(semantic_tokens)
             # Fusion of geometry and semantics
             fused = torch.cat([cnn_features, semantic_features], dim=-1)
             local_features = self.fusion_projector(fused)
         else :
             local_features = cnn_features
         
-        # Extract proprioceptive features (all non-map terms)
-        if proprio_obs.shape[1] == self.actor_proprio_dim:
-            proprio_embedding = self.actor_proprio_embedding(proprio_obs)
-        elif proprio_obs.shape[1] == self.critic_proprio_dim:
-            proprio_embedding = self.critic_proprio_embedding(proprio_obs)
-        else:
-            raise ValueError(
-                f"proprio_obs dimension {proprio_obs.shape[1]} does not match actor_proprio_dim {self.actor_proprio_dim} "
-                f"or critic_proprio_dim {self.critic_proprio_dim}"
-            )
+        # Max pooling : keep strongest activation of tokens => what is the most activated response on the terrain
+        # returns peak response for each feature, without considering proprioception
+        pooled, _ = torch.max(local_features, dim=1) #[N, num_tokens, mha_dim] -> #[N, mha_dim] (keep max over tokens )
+        terrain_out  = self.maxpooling(pooled)
 
-        if self.attach_global:
-            global_features = self.global_encoder(local_features)
-            global_features_max, _ = torch.max(global_features, dim=1)
-            query_input = torch.cat([global_features_max, proprio_embedding], dim=-1)
-            proprio_embedding = self.query_projector(query_input)
-
-        proprio_embedding = proprio_embedding.unsqueeze(1)
-        mha_output, attention_weights = self.mha(
-            query=proprio_embedding,
-            key=local_features,
-            value=local_features,
-        )
-
-        mha_output = mha_output.squeeze(1)
-        encoded_obs = torch.cat([mha_output, proprio_obs], dim=-1)
-        if self.attach_global:
-            encoded_obs = torch.cat([global_features_max, encoded_obs], dim=-1)
-
-        if torch.isnan(encoded_obs).any() or torch.isinf(encoded_obs).any():
-            print(f"Warning: encoded_obs contains NaN or Inf: {encoded_obs}")
-
+        encoded_obs = torch.cat([terrain_out, proprio_obs], dim=-1)
+        attention_weights = None
         return encoded_obs, attention_weights
 
     def reset(self, dones=None):

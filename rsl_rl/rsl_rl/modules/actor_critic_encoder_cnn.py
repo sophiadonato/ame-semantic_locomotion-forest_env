@@ -186,6 +186,8 @@ class ActorCriticEncoderCNN(nn.Module):
         self.mha = nn.MultiheadAttention(embed_dim=self.mha_dim, num_heads=self.num_heads, batch_first=True)
         print(
             f"Terrain Encoder: CNN output dim={self.cnn_output_dim}, "
+            f"Semantic encoder : CNN, "
+            f"Network type : attention,"
             f"MHA dim={self.mha_dim}, heads={self.num_heads},"
             f"semantic classes= {self.num_semantic_classes}"
         )
