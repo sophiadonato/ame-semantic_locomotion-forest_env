@@ -146,30 +146,17 @@ class ActorCriticEncoder(nn.Module):
                 nn.BatchNorm2d(self.cnn_output_dim),
             )
 
-        # Semantic encoder - CNN
+        # Semantic encoder - MLP per cell 
         if self.num_semantic_classes > 0:
-            if not self.cnn_downsample : 
-                self.semantic_cnn = nn.Sequential(
-                    nn.Conv2d(self.num_semantic_classes, 16, kernel_size = 5, padding =2),
-                    nn.ReLU(),
-                    nn.BatchNorm2d(16),
-                    nn.Conv2d(16, self.cnn_output_dim, kernel_size=5, padding=2),
-                    nn.ReLU(),
-                    nn.BatchNorm2d(self.cnn_output_dim),
-                )
-            else: 
-                self.semantic_cnn = nn.Sequential(
-                    nn.Conv2d(self.num_semantic_classes, 16, kernel_size = 5, padding =2, stride=2),
-                    nn.ReLU(),
-                    nn.BatchNorm2d(16),
-                    nn.Conv2d(16, self.cnn_output_dim, kernel_size=3, padding=1),
-                    nn.ReLU(),
-                    nn.BatchNorm2d(self.cnn_output_dim),
-                )
-            self.fusion_projector = nn.Linear(self.mha_dim*2, self.mha_dim)
-            
+            self.semantic_encoder = nn.Sequential(
+                nn.Linear(self.num_semantic_classes, 32), 
+                nn.ELU(),
+                nn.Linear(32, self.mha_dim),
+            )
+            # Fusion of geo and semantic features
+            self.fusion_projector = nn.Linear(self.mha_dim *2, self.mha_dim)
         else :
-            self.semantic_cnn = None
+            self.semantic_encoder = None
             self.fusion_projector = None
 
         # Proprio embeddings
@@ -214,13 +201,13 @@ class ActorCriticEncoder(nn.Module):
 
         cnn_features = cnn_out.permute(0,2,3,1).reshape(B, num_tokens, self.cnn_output_dim)
 
-        # CNN on semantic map
+        # MLP per cell on semantic map
         if self.num_semantic_classes > 0 :
             semantic_map = semantic_map_flatten.reshape(B, self.W, self.L, self.num_semantic_classes)
             semantic_chw = semantic_map.permute(0,3,1, 2).float()
-            
-            semantic_cnn_out = self.semantic_cnn(semantic_chw)
-            semantic_features = semantic_cnn_out.permute(0, 2, 3, 1).reshape(B, num_tokens, self.mha_dim)
+            semantic_downsample = torch.nn.functional.interpolate(semantic_chw, size=(H_out, W_out), mode='nearest')
+            semantic_tokens = semantic_downsample.permute(0, 2, 3, 1).reshape(B, num_tokens, self.num_semantic_classes)
+            semantic_features = self.semantic_encoder(semantic_tokens)
             # Fusion of geometry and semantics
             fused = torch.cat([cnn_features, semantic_features], dim=-1)
             local_features = self.fusion_projector(fused)
