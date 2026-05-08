@@ -167,11 +167,18 @@ class ActorCriticEncoder(nn.Module):
             self.global_encoder = None
             self.query_projector = None
 
-        self.maxpooling = nn.Linear(self.mha_dim, self.mha_dim)
+        self.film_scale = nn.Linear(self.mha_dim, self.mha_dim)
+        self.film_shift = nn.Linear(self.mha_dim, self.mha_dim)
+
+        with torch.no_grad():
+            dummy = torch.zeros(1, 3, self.W, self.L)
+            cnn_out = self.map_cnn(dummy)
+            num_tokens = cnn_out.shape[2] * cnn_out.shape[3]
+        self.film_projector = nn.Linear(self.mha_dim*num_tokens, self.mha_dim)
         print(
             f"Terrain Encoder: CNN output dim={self.cnn_output_dim}, "
             f"Semantic Encoder : MLP, "
-            f"Network type : max pooling,"
+            f"Network type : film,"
             f"Encoding dim={self.mha_dim},"
             f"semantic classes= {self.num_semantic_classes}"
         )
@@ -212,11 +219,32 @@ class ActorCriticEncoder(nn.Module):
             local_features = self.fusion_projector(fused)
         else :
             local_features = cnn_features
+
+
+        # Extract proprioceptive features (all non-map terms)
+        if proprio_obs.shape[1] == self.actor_proprio_dim:
+            proprio_embedding = self.actor_proprio_embedding(proprio_obs)
+        elif proprio_obs.shape[1] == self.critic_proprio_dim:
+            proprio_embedding = self.critic_proprio_embedding(proprio_obs)
+        else:
+            raise ValueError(
+                f"proprio_obs dimension {proprio_obs.shape[1]} does not match actor_proprio_dim {self.actor_proprio_dim} "
+                f"or critic_proprio_dim {self.critic_proprio_dim}"
+            )
+
+        if self.attach_global:
+            global_features = self.global_encoder(local_features)
+            global_features_max, _ = torch.max(global_features, dim=1)
+            query_input = torch.cat([global_features_max, proprio_embedding], dim=-1)
+            proprio_embedding = self.query_projector(query_input)
         
-        # Max pooling : keep strongest activation of tokens => what is the most activated response on the terrain
-        # returns peak response for each feature, without considering proprioception
-        pooled, _ = torch.max(local_features, dim=1) #[N, num_tokens, mha_dim] -> #[N, mha_dim] (keep max over tokens )
-        terrain_out  = self.maxpooling(pooled)
+        # Film : proprioception modulates terrain features 
+        shift = self.film_shift(proprio_embedding)
+        scale = self.film_scale(proprio_embedding)
+
+        modulated = scale.unsqueeze(1) * local_features + shift.unsqueeze(1)
+        terrain_out = self.film_projector(modulated.flatten(1))
+
 
         encoded_obs = torch.cat([terrain_out, proprio_obs], dim=-1)
         attention_weights = None
