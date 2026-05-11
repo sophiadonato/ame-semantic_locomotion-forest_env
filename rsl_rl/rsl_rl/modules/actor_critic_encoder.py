@@ -26,7 +26,8 @@ class ActorCriticEncoder(nn.Module):
         # map_scan_dim=(33, 21, 3),  # L=33, W=21, 3D coordinates
         map_scan_dim=(17, 11, 3),  # L=17, W=11, 3D coordinates
         num_semantic_classes : int = 0,
-        mha_dim=64,  # MHA feature dimension (here encoding)
+        mha_dim=64,  # MHA feature dimension
+        num_heads=16,  # Number of attention heads
         cnn_downsample=True,
         attach_global=False,  # Add max-pooled global feature to query and policy input
         **kwargs,
@@ -42,6 +43,7 @@ class ActorCriticEncoder(nn.Module):
         self.L, self.W, self.coord_dim = map_scan_dim
         self.map_scan_dim = map_scan_dim
         self.mha_dim = mha_dim
+        self.num_heads = num_heads
         self.cnn_downsample = cnn_downsample
         self.attach_global = attach_global
 
@@ -105,6 +107,7 @@ class ActorCriticEncoder(nn.Module):
         if self.attach_global:
             print(f"Encoder Query Projector: {self.query_projector}")
             print(f"Encoder Global MLP: {self.global_encoder}")
+        print(f"Encoder MHA: {self.mha}")
         print(f"Encoder Actor Proprio: {self.actor_proprio_embedding}")
         print(f"Encoder Critic Proprio: {self.critic_proprio_embedding}")
 
@@ -167,19 +170,12 @@ class ActorCriticEncoder(nn.Module):
             self.global_encoder = None
             self.query_projector = None
 
-        self.film_scale = nn.Linear(self.mha_dim, self.mha_dim)
-        self.film_shift = nn.Linear(self.mha_dim, self.mha_dim)
-
-        with torch.no_grad():
-            dummy = torch.zeros(1, 3, self.W, self.L)
-            cnn_out = self.map_cnn(dummy)
-            num_tokens = cnn_out.shape[2] * cnn_out.shape[3]
-        self.film_projector = nn.Linear(self.mha_dim*num_tokens, self.mha_dim)
+        self.mha = nn.MultiheadAttention(embed_dim=self.mha_dim, num_heads=self.num_heads, batch_first=True)
         print(
             f"Terrain Encoder: CNN output dim={self.cnn_output_dim}, "
-            f"Semantic Encoder : MLP, "
-            f"Network type : film,"
-            f"Encoding dim={self.mha_dim},"
+            f"Semantic encoder : MLP,"
+            f"Netowrk type : attention,"
+            f"MHA dim={self.mha_dim}, heads={self.num_heads},"
             f"semantic classes= {self.num_semantic_classes}"
         )
 
@@ -219,8 +215,7 @@ class ActorCriticEncoder(nn.Module):
             local_features = self.fusion_projector(fused)
         else :
             local_features = cnn_features
-
-
+        
         # Extract proprioceptive features (all non-map terms)
         if proprio_obs.shape[1] == self.actor_proprio_dim:
             proprio_embedding = self.actor_proprio_embedding(proprio_obs)
@@ -237,17 +232,22 @@ class ActorCriticEncoder(nn.Module):
             global_features_max, _ = torch.max(global_features, dim=1)
             query_input = torch.cat([global_features_max, proprio_embedding], dim=-1)
             proprio_embedding = self.query_projector(query_input)
-        
-        # Film : proprioception modulates terrain features 
-        shift = self.film_shift(proprio_embedding)
-        scale = self.film_scale(proprio_embedding)
 
-        modulated = scale.unsqueeze(1) * local_features + shift.unsqueeze(1)
-        terrain_out = self.film_projector(modulated.flatten(1))
+        proprio_embedding = proprio_embedding.unsqueeze(1)
+        mha_output, attention_weights = self.mha(
+            query=proprio_embedding,
+            key=local_features,
+            value=local_features,
+        )
 
+        mha_output = mha_output.squeeze(1)
+        encoded_obs = torch.cat([mha_output, proprio_obs], dim=-1)
+        if self.attach_global:
+            encoded_obs = torch.cat([global_features_max, encoded_obs], dim=-1)
 
-        encoded_obs = torch.cat([terrain_out, proprio_obs], dim=-1)
-        attention_weights = None
+        if torch.isnan(encoded_obs).any() or torch.isinf(encoded_obs).any():
+            print(f"Warning: encoded_obs contains NaN or Inf: {encoded_obs}")
+
         return encoded_obs, attention_weights
 
     def reset(self, dones=None):

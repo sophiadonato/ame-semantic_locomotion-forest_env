@@ -72,3 +72,6 @@ tests/
 
 attn_vis/
 attention_weights.npy
+
+# Evaluation
+eval_results/
