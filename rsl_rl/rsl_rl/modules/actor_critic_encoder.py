@@ -6,7 +6,6 @@ from torch.distributions import Normal
 
 from rsl_rl.networks import EmpiricalNormalization, MLP
 
-
 class ActorCriticEncoder(nn.Module):
     is_recurrent = False
 
@@ -173,7 +172,7 @@ class ActorCriticEncoder(nn.Module):
         self.mha = nn.MultiheadAttention(embed_dim=self.mha_dim, num_heads=self.num_heads, batch_first=True)
         print(
             f"Terrain Encoder: CNN output dim={self.cnn_output_dim}, "
-            f"Semantic encoder : MLP,"
+            f"Semantic Encoder : MLP,"
             f"Netowrk type : attention,"
             f"MHA dim={self.mha_dim}, heads={self.num_heads},"
             f"semantic classes= {self.num_semantic_classes}"

@@ -161,11 +161,20 @@ def _get_reward_terms(env) -> Tuple[torch.Tensor, torch.Tensor]:
     Reads directly from the reward manager — same computation as training.
     """
     try:
-        rew_mgr = env.unwrapped.reward_manager
-        stumble = rew_mgr.get_term_value("feet_stumble")   # [N]
-        slide   = rew_mgr.get_term_value("feet_slide")     # [N]
-        return stumble, slide
+        log = env.unwrapped.extras.get("log", {})
+        dev = env.unwrapped.device
+        stumble = log.get("Episode_Reward/feet_stumble", None)
+        slide = log.get("Episode_Reward/feet_slide", None)
+        if stumble is None :
+            stumble = torch.zeros(env.num_envs, device=dev)
+        if slide is None :
+            slide = torch.zeros(env.num_envs, device=dev)
+        
+        stumble_tensor = _to_per_env(stumble, env.num_envs, dev)
+        slide_tensor = _to_per_env(slide, env.num_envs, dev)
+        return stumble_tensor, slide_tensor
     except Exception:
+        print("no reward")
         dev = env.unwrapped.device
         z = torch.zeros(env.num_envs, device=dev)
         return z, z.clone()
