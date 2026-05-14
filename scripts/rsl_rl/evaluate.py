@@ -99,6 +99,7 @@ class TerrainStats:
     vel_errors_yaw: List[float] = field(default_factory=list)
     feet_stumble:   List[float] = field(default_factory=list)   # per-episode mean reward term
     feet_slide:     List[float] = field(default_factory=list)
+    fell_flags: List[bool] = field(default_factory=list)
 
     def success_rate(self) -> float:
         return self.n_success / max(1, self.n_episodes)
@@ -108,6 +109,13 @@ class TerrainStats:
 
     def std(self, lst: List[float]) -> float:
         return float(np.std(lst)) if lst else float("nan")
+    
+    def true_success_rate(self, vel_threshold: float = 0.3) -> float:
+        true_successes = sum(
+            1 for fell, err in zip(self.fell_flags, self.vel_errors_xy)
+            if not fell and err < vel_threshold
+        )
+        return true_successes / max(1, self.n_episodes)
 
 
 # ---------------------------------------------------------------------------
@@ -380,6 +388,7 @@ def main(
         # ---- aggregate ----
         ts.n_episodes    = len(completed_fell)
         ts.n_success     = sum(1 for f in completed_fell if not f)
+        ts.fell_flags  = completed_fell
         ts.vel_errors_xy  = completed_err_xy
         ts.vel_errors_yaw = completed_err_yaw
         ts.feet_stumble  = completed_stumble
@@ -390,7 +399,7 @@ def main(
         _print_terrain_summary(ts)
 
     # ---- save results ----
-    os.makedirs(os.path.join("eval_results", args_cli.output_dir), exist_ok=True)
+    os.makedirs(os.path.join("eval_results_redone", args_cli.output_dir), exist_ok=True)
     _save_results(stats, args_cli.output_dir, resume_path)
 
     print("\n[INFO] Evaluation complete.")
@@ -405,6 +414,7 @@ def _print_terrain_summary(ts: TerrainStats):
     print(f"\n  ── {ts.name} ──")
     print(f"     Episodes        : {ts.n_episodes}")
     print(f"     Success rate    : {ts.success_rate()*100:.1f}%  (timeout / total)")
+    print(f"     True Success rate    : {ts.true_success_rate()*100:.1f}%  (timeout / total)")
     print(f"     Vel error XY    : {ts.mean(ts.vel_errors_xy):.4f} ± {ts.std(ts.vel_errors_xy):.4f} m/s")
     print(f"     Vel error Yaw   : {ts.mean(ts.vel_errors_yaw):.4f} ± {ts.std(ts.vel_errors_yaw):.4f} rad/s")
     print(f"     Feet stumble    : {ts.mean(ts.feet_stumble):.6f}  (mean |reward term| / step)")
@@ -425,6 +435,7 @@ def _save_results(stats: Dict[str, TerrainStats], out_dir: str, checkpoint_path:
             "n_episodes":       ts.n_episodes,
             "n_success":        ts.n_success,
             "success_rate":     ts.success_rate(),
+            "true_success_rate": ts.true_success_rate(),
             "vel_error_xy_mean":  ts.mean(ts.vel_errors_xy),
             "vel_error_xy_std":   ts.std(ts.vel_errors_xy),
             "vel_error_yaw_mean": ts.mean(ts.vel_errors_yaw),
@@ -437,14 +448,14 @@ def _save_results(stats: Dict[str, TerrainStats], out_dir: str, checkpoint_path:
             "feet_stumble":    ts.feet_stumble,
             "feet_slide":      ts.feet_slide,
         }
-    json_path = os.path.join("eval_results", out_dir, f"eval_{timestamp}.json")
+    json_path = os.path.join("eval_results_redone", out_dir, f"eval_{timestamp}.json")
     with open(json_path, "w") as f:
         json.dump(json_data, f, indent=2)
 
     # ---- CSV (summary table) ----
-    csv_path = os.path.join("eval_results", out_dir, f"eval_{timestamp}.csv")
+    csv_path = os.path.join("eval_results_redone", out_dir, f"eval_{timestamp}.csv")
     fieldnames = [
-        "terrain", "n_episodes", "success_rate",
+        "terrain", "n_episodes", "success_rate", "true_success_rate",
         "vel_error_xy_mean", "vel_error_xy_std",
         "vel_error_yaw_mean", "vel_error_yaw_std",
         "feet_stumble_mean", "feet_slide_mean",
@@ -457,6 +468,7 @@ def _save_results(stats: Dict[str, TerrainStats], out_dir: str, checkpoint_path:
                 "terrain":            name,
                 "n_episodes":         ts.n_episodes,
                 "success_rate":       f"{ts.success_rate():.4f}",
+                "true_success_rate": f"{ts.true_success_rate():.4f}",
                 "vel_error_xy_mean":  f"{ts.mean(ts.vel_errors_xy):.6f}",
                 "vel_error_xy_std":   f"{ts.std(ts.vel_errors_xy):.6f}",
                 "vel_error_yaw_mean": f"{ts.mean(ts.vel_errors_yaw):.6f}",
@@ -470,7 +482,7 @@ def _save_results(stats: Dict[str, TerrainStats], out_dir: str, checkpoint_path:
     print(f"{'EVALUATION SUMMARY':^90}")
     print(f"  Checkpoint: {os.path.basename(checkpoint_path)}")
     print("="*90)
-    header = (f"{'Terrain':<28} {'Success':>8} {'ErrXY':>8} {'ErrYaw':>8} "
+    header = (f"{'Terrain':<28} {'Success':>8} {'TrueSuccess':>8} {'ErrXY':>8} {'ErrYaw':>8} "
               f"{'Stumble':>10} {'Slide':>10}")
     print(header)
     print("-"*90)
@@ -478,6 +490,7 @@ def _save_results(stats: Dict[str, TerrainStats], out_dir: str, checkpoint_path:
         row = (
             f"{name:<28} "
             f"{ts.success_rate()*100:>7.1f}% "
+            f"{ts.true_success_rate()*100:>7.1f}%"
             f"{ts.mean(ts.vel_errors_xy):>8.4f} "
             f"{ts.mean(ts.vel_errors_yaw):>8.4f} "
             f"{ts.mean(ts.feet_stumble):>10.6f} "

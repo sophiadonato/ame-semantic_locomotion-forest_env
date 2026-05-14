@@ -75,3 +75,5 @@ attention_weights.npy
 
 # Evaluation
 eval_results/
+eval_results_redone/
+training_results
