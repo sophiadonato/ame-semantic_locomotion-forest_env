@@ -464,7 +464,7 @@ class CurriculumCfg:
 @configclass
 class MyViewerCfg(ViewerCfg):
     """Configuration for the viewer."""
-    eye = (0.0, 0.0, 10.0)
+    eye = (0.0, -5.0, 5.0)
     lookat = (0.0, 0.0, 0.0)
 
 ##
@@ -524,7 +524,7 @@ class G1RoughEnvCfg(ManagerBasedRLEnvCfg):
 
         if FINETUNE:
             self.events.reset_base.params= {
-                "pose_range": {"x": (-0.0, 0.0), "y": (-0.0, 0.0), "yaw": (0.0, 0.0)},
+                "pose_range": {"x": (0.0, 0.0), "y": (-0.0, 0.0), "yaw": (0.0, 0.0)},
                 "velocity_range": {
                     "x": (0.0, 0.0),
                     "y": (0.0, 0.0),
@@ -602,6 +602,9 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
         # post init of parent
         super().__post_init__()
 
+        #viewer 
+        #self.viewer=MyViewerCfg()
+
         # make a smaller scene for play
         self.scene.num_envs = 10
         self.scene.env_spacing = 2.5
@@ -623,7 +626,7 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
         self.scene.terrain.max_init_terrain_level = None
 
         self.events.reset_base.params= {
-            "pose_range": {"x": (-0.0, 0.0), "y": (-0.0, 0.0), "yaw": (0.0, 0.0)},
+            "pose_range": {"x": (10.0, 10.0), "y": (0.0, 0.0), "yaw": (0.0, 0.0)},
             "velocity_range": {
                 "x": (0.0, 0.0),
                 "y": (0.0, 0.0),
@@ -637,13 +640,13 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
         # reduce the number of terrains to save memory
         if self.scene.terrain.terrain_generator is not None:
             self.scene.terrain.terrain_generator.num_rows = 1
-            self.scene.terrain.terrain_generator.num_cols = 9
+            self.scene.terrain.terrain_generator.num_cols = 1
             self.scene.terrain.terrain_generator.curriculum = False
             self.scene.terrain.terrain_generator.size = (8.0, 8.0)
             self.scene.terrain.terrain_generator.sub_terrains = {
                 
                 "forest_floor_flat": terrain_gen.HfRandomUniformTerrainCfg(
-                    proportion=0.00,
+                    proportion=0.0,
                     noise_range = (0.01, 0.04), 
                     noise_step  = 0.01, 
                     border_width = 0.25,
@@ -697,7 +700,7 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
                     obstacle_height_mode="fixed",
                     obstacle_height_range=(0.5, 1.5),
                     obstacle_width_range = (0.2, 0.5),
-                    num_obstacles = 6,
+                    num_obstacles = 20,
                     platform_width=2.0,
                     border_width=0.25,
                 ),
@@ -705,7 +708,7 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
             
 
                 "stepping_stones" : HfStonesBridgeTerrainCfg(
-                    proportion= 0.9,
+                    proportion= 1.0,
                     stone_height_max = 0.05,
                     stone_width_range=(0.3, 0.5),
                     stone_length_range = (0.4, 0.7),
@@ -729,4 +732,8 @@ class G1RoughEnvCfg_PLAY(G1RoughEnvCfg):
         # remove random pushing
         self.events.base_external_force_torque = None
         self.events.push_robot = None
+
+        #remove vis of velocities
+        self.commands.base_velocity.debug_vis = False
+
 
