@@ -1,4 +1,4 @@
-# AME Locomotion Reproduction (Isaac Lab + Unitree G1)
+# AME Locomotion Reproduction In Forest-like Environment with Semantic Integration (Isaac Lab + Unitree G1)
 
 ## Overview
 
