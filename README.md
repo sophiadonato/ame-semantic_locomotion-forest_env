@@ -58,13 +58,29 @@ local rsl_rl package, imports and runtime behavior may fail.
 Train:
 
 ```bash
-bash run_train.sh
+python scripts/rsl_rl/train.py \
+--task AME-G1-29DOF-v0 \
+--max_iterations 15000 \
+--headless \
+# --run_name  \
+# --resume \
+# --load_run  \
+# --checkpoint  \
+
 ```
 
 Play / evaluate:
 
 ```bash
-bash run_play.sh
+python scripts/rsl_rl/play.py \
+--task AME-G1-29DOF-Play-v0 \
+--checkpoint .pt \
+--num_envs 1 \
+--video \
+--video_length 300 \
+--save_attention_weights \
+--vis_attention \
+
 ```
 
 ## Reproduction Notes and Small Deviations
