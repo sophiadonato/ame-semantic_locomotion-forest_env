@@ -117,10 +117,6 @@ Our implementation mostly follows the paper design, with three small adjustments
 
 # My complementary comments 
 
-## Token to push/pull on gitlab
-
-SD1aRi8fJEkOICa4_mD17m86MQp1OjNsNwk.01.0z1mwdytc
-
 ## Project architecture explanation 
 - rsl_rl/rsl_rl : local copy of the RSL-RL library which is an open-source library implementing algorithms/networks for RL learning for robots; it's copied locally bc it is modified to add the new proposed architecture. Sub-architecture : 
     - runners : OnPolicy and Distillation runners manage the PPO and Student Distillation training loops
