@@ -46,14 +46,12 @@ python -m pip install -e rsl_rl
 Note: This project depends on a customized Actor-Critic terrain encoder. Without installing the
 local rsl_rl package, imports and runtime behavior may fail.
 
-4. Pretrained checkpoint folder
-
-- A pretrained checkpoint folder is included: [pretrained/](pretrained/)
-- This repository includes released pretrained checkpoint files (.pt) for quick testing.
-- ame1.pt: trained with the current default setup (33x21 elevation map, CNN downsampling enabled).
-- ame2.pt: default setup plus global-context (attach_global=True).
-
 ## Quick Start
+
+Enter virtual environment :
+```bash
+conda activate env_isaaclab
+```
 
 Train:
 
@@ -82,6 +80,9 @@ python scripts/rsl_rl/play.py \
 --vis_attention \
 
 ```
+
+## Last version checkpoint
+2026-04-27_--/model_.pt
 
 ## Reproduction Notes and Small Deviations
 
