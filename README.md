@@ -58,21 +58,21 @@ Train:
 ```bash
 python scripts/rsl_rl/train.py \
 --task AME-G1-29DOF-v0 \
+--num_envs 2048 \
 --max_iterations 15000 \
 --headless \
-# --run_name  \
-# --resume \
-# --load_run  \
-# --checkpoint  \
+--resume \
+--load_run 2026-xx-xx_xx-xx-xx  \
+--checkpoint model_xxxx.pt  \
 
 ```
 
-Play / evaluate:
+Play :
 
 ```bash
 python scripts/rsl_rl/play.py \
 --task AME-G1-29DOF-Play-v0 \
---checkpoint .pt \
+--checkpoint logs/rsl_rl/g1_ame/2026-xx-xx_xx-xx-xx/model_xxx.pt \
 --num_envs 1 \
 --video \
 --video_length 300 \
@@ -81,8 +81,19 @@ python scripts/rsl_rl/play.py \
 
 ```
 
+Evaluate : 
+```bash
+python scripts/rsl_rl/evaluate.py \
+--task AME-G1-29DOF-Play-v0 \
+--checkpoint logs/rsl_rl/g1_ame/2026-xx-xx_xx-xx-xx/model_xxx.pt \
+--num_episodes 1000 \
+--terrain forest_floor_flat \
+--output_dir evaluation_full_network \
+--headless \
+```
+
 ## Last version checkpoint
-2026-04-27_--/model_.pt
+logs/rsl_rl/g1_ame/2026-04-29_16-06-44/model_34600.pt
 
 ## Reproduction Notes and Small Deviations
 
